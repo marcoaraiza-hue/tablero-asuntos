@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tablero de Asuntos</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    /* HEADER */
+    header {
+      background: #1a1a2e;
+      color: white;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    header h1 { font-size: 1.4rem; letter-spacing: 0.5px; }
+    header span { font-size: 0.85rem; opacity: 0.6; }
+
+    /* MAIN LAYOUT */
+    main { max-width: 1200px; margin: 0 auto; padding: 28px 20px; }
+
+    /* STATS BAR */
+    .stats {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+    .stat-card {
+      background: white;
+      border-radius: 10px;
+      padding: 16px 24px;
+      flex: 1;
+      min-width: 140px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      text-align: center;
+    }
+    .stat-card .num { font-size: 2rem; font-weight: 700; }
+    .stat-card .lbl { font-size: 0.78rem; color: #888; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-card.alerta .num { color: #e63946; }
+    .stat-card.activo .num { color: #2a9d8f; }
+    .stat-card.espera .num { color: #f4a261; }
+    .stat-card.cerrado .num { color: #aaa; }
+
+    /* CONTROLS */
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .controls input[type="text"] {
+      flex: 1;
+      min-width: 200px;
+      padding: 10px 16px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border 0.2s;
+    }
+    .controls input[type="text"]:focus { border-color: #1a1a2e; }
+    .controls select {
+      padding: 10px 14px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: white;
+      cursor: pointer;
+    }
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      font-weight: 600;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn:hover { opacity: 0.88; transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn-primary { background: #1a1a2e; color: white; }
+    .btn-danger  { background: #e63946; color: white; }
+    .btn-success { background: #2a9d8f; color: white; }
+    .btn-sm { padding: 6px 14px; font-size: 0.8rem; }
+
+    /* TABLA */
+    .tabla-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.08);
+      font-size: 0.88rem;
+    }
+    thead tr { background: #1a1a2e; color: white; }
+    thead th { padding: 14px 16px; text-align: left; font-weight: 600; letter-spacing: 0.3px; white-space: nowrap; }
+    tbody tr { border-bottom: 1px solid #f0f0f0; transition: background 0.15s; }
+    tbody tr:hover { background: #f9f9fb; }
+    tbody tr:last-child { border-bottom: none; }
+    td { padding: 12px 16px; vertical-align: top; }
+
+    /* BADGES */
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-activo  { background: #d4f1ed; color: #2a9d8f; }
+    .badge-espera  { background: #fde8d0; color: #e76f2e; }
+    .badge-cerrado { background: #eee; color: #888; }
+
+    /* DÍAS SIN MOVIMIENTO */
+    .dias { font-weight: 700; }
+    .dias-ok   { color: #2a9d8f; }
+    .dias-warn { color: #f4a261; }
+    .dias-alerta { color: #e63946; }
+
+    /* FILA VENCIDA */
+    tr.vencida { background: #fff5f5 !important; }
+    tr.vencida:hover { background: #ffe8e8 !important; }
+
+    /* SUBJECT TRUNCADO */
+    .subject-cell { max-width: 220px; }
+    .subject-cell .sub { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; display: block; }
+    .subject-cell .orig-label { font-size: 0.72rem; color: #aaa; }
+
+    .nombre-cell { max-width: 180px; }
+    .nombre-cell strong { display: block; }
+    .nombre-cell span { font-size: 0.8rem; color: #888; }
+
+    .notas-cell { max-width: 200px; font-size: 0.82rem; color: #555; white-space: pre-wrap; }
+
+    .acciones { white-space: nowrap; }
+    .acciones button { margin-right: 4px; }
+
+    /* EMPTY STATE */
+    .empty { text-align: center; padding: 60px 20px; color: #bbb; }
+    .empty svg { width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.3; }
+    .empty p { font-size: 1rem; }
+
+    /* MODAL */
+    .overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .overlay.show { display: flex; }
+    .modal {
+      background: white;
+      border-radius: 14px;
+      padding: 32px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+    }
+    .modal h2 { margin-bottom: 24px; font-size: 1.2rem; }
+    .form-group { margin-bottom: 18px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: #444; }
+    .form-group input, .form-group textarea, .form-group select {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-family: inherit;
+      outline: none;
+      transition: border 0.2s;
+    }
+    .form-group input:focus, .form-group textarea:focus, .form-group select:focus { border-color: #1a1a2e; }
+    .form-group textarea { min-height: 80px; resize: vertical; }
+    .form-hint { font-size: 0.75rem; color: #aaa; margin-top: 4px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+
+    /* ALERTA DÍAS CONFIG */
+    .config-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: white;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 0.85rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .config-bar label { font-weight: 600; color: #555; }
+    .config-bar input[type="number"] {
+      width: 60px;
+      padding: 6px 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+    .config-bar span { color: #888; }
+
+    /* TOOLTIP */
+    .tooltip-wrap { position: relative; display: inline-block; }
+    .tooltip-wrap:hover .tooltip-text { display: block; }
+    .tooltip-text {
+      display: none;
+      position: absolute;
+      bottom: 120%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #333;
+      color: white;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      white-space: nowrap;
+      z-index: 10;
+    }
+
+    @media (max-width: 600px) {
+      header { padding: 14px 16px; }
+      main { padding: 16px 10px; }
+      .stats { gap: 10px; }
+      .stat-card { padding: 12px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>⚖️ Tablero de Asuntos</h1>
+  <span id="fecha-hoy"></span>
+</header>
+
+<main>
+
+  <!-- STATS -->
+  <div class="stats">
+    <div class="stat-card alerta">
+      <div class="num" id="stat-alerta">0</div>
+      <div class="lbl">🔴 En alerta</div>
+    </div>
+    <div class="stat-card activo">
+      <div class="num" id="stat-activo">0</div>
+      <div class="lbl">Activos</div>
+    </div>
+    <div class="stat-card espera">
+      <div class="num" id="stat-espera">0</div>
+      <div class="lbl">En espera</div>
+    </div>
+    <div class="stat-card cerrado">
+      <div class="num" id="stat-cerrado">0</div>
+      <div class="lbl">Cerrados</div>
+    </div>
+  </div>
+
+  <!-- CONFIG ALERTA -->
+  <div class="config-bar">
+    <label>⚠️ Alertar después de</label>
+    <input type="number" id="dias-alerta-config" min="1" max="90" value="5" />
+    <span>días sin movimiento</span>
+  </div>
+
+  <!-- CONTROLES -->
+  <div class="controls">
+    <input type="text" id="buscador" placeholder="🔍  Buscar por asunto, cliente, subject..." />
+    <select id="filtro-estado">
+      <option value="todos">Todos los estados</option>
+      <option value="activo">Activo</option>
+      <option value="espera">En espera</option>
+      <option value="cerrado">Cerrado</option>
+    </select>
+    <button class="btn btn-primary" onclick="abrirModal()">+ Nuevo asunto</button>
+  </div>
+
+  <!-- TABLA -->
+  <div class="tabla-wrap">
+    <table id="tabla">
+      <thead>
+        <tr>
+          <th>Asunto / Cliente</th>
+          <th>Subject original</th>
+          <th>Remitente</th>
+          <th>Fecha origen</th>
+          <th>Último movimiento</th>
+          <th>Días sin mov.</th>
+          <th>Término legal</th>
+          <th>Estado</th>
+          <th>Notas</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty" id="empty-state" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+      </svg>
+      <p>No hay asuntos registrados. Agrega el primero.</p>
+    </div>
+  </div>
+
+</main>
+
+<!-- MODAL NUEVO / EDITAR -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modal-titulo">Nuevo asunto</h2>
+    <div class="form-group">
+      <label>Nombre del asunto *</label>
+      <input type="text" id="f-nombre" placeholder="Ej: Demanda García vs. López" />
+    </div>
+    <div class="form-group">
+      <label>Cliente *</label>
+      <input type="text" id="f-cliente" placeholder="Nombre del cliente" />
+    </div>
+    <div class="form-group">
+      <label>Subject original del correo *</label>
+      <input type="text" id="f-subject" placeholder="Pega aquí el subject exacto del primer correo" />
+      <div class="form-hint">Copia y pega el asunto tal como aparece en Outlook. Así siempre sabrás qué buscar.</div>
+    </div>
+    <div class="form-group">
+      <label>Remitente original</label>
+      <input type="text" id="f-remitente" placeholder="Nombre o correo de quien inició el hilo" />
+    </div>
+    <div class="form-group">
+      <label>Fecha del correo origen</label>
+      <input type="date" id="f-fecha-origen" />
+    </div>
+    <div class="form-group">
+      <label>Último movimiento</label>
+      <input type="date" id="f-ultimo-mov" />
+      <div class="form-hint">Actualiza esta fecha cada vez que haya una respuesta o acción en el asunto.</div>
+    </div>
+    <div class="form-group">
+      <label>Término legal (fecha límite)</label>
+      <input type="date" id="f-termino" />
+      <div class="form-hint">Opcional. Si hay una fecha límite legal, ponla aquí para que aparezca destacada.</div>
+    </div>
+    <div class="form-group">
+      <label>Estado</label>
+      <select id="f-estado">
+        <option value="activo">Activo</option>
+        <option value="espera">En espera</option>
+        <option value="cerrado">Cerrado</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Notas</label>
+      <textarea id="f-notas" placeholder="Contexto importante, acuerdos, pendientes..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" style="background:#eee;color:#333" onclick="cerrarModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarAsunto()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ─── ESTADO ──────────────────────────────────────────────────────────────────
+  let asuntos = JSON.parse(localStorage.getItem('asuntos') || '[]');
+  let editandoId = null;
+  let diasAlertaConfig = parseInt(localStorage.getItem('diasAlerta') || '5');
+
+  // ─── INIT ─────────────────────────────────────────────────────────────────────
+  document.getElementById('fecha-hoy').textContent = new Date().toLocaleDateString('es-MX', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+  document.getElementById('dias-alerta-config').value = diasAlertaConfig;
+  document.getElementById('dias-alerta-config').addEventListener('change', function() {
+    diasAlertaConfig = parseInt(this.value) || 5;
+    localStorage.setItem('diasAlerta', diasAlertaConfig);
+    renderTabla();
+  });
+  document.getElementById('buscador').addEventListener('input', renderTabla);
+  document.getElementById('filtro-estado').addEventListener('change', renderTabla);
+
+  // ─── HELPERS ─────────────────────────────────────────────────────────────────
+  function hoy() {
+    return new Date().toISOString().split('T')[0];
+  }
+
+  function diasDesde(fecha) {
+    if (!fecha) return null;
+    const diff = new Date(hoy()) - new Date(fecha);
+    return Math.floor(diff / (1000 * 60 * 60 * 24));
+  }
+
+  function formatFecha(fecha) {
+    if (!fecha) return '—';
+    const [y, m, d] = fecha.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  function guardar() {
+    localStorage.setItem('asuntos', JSON.stringify(asuntos));
+  }
+
+  function id() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2);
+  }
+
+  // ─── RENDER ───────────────────────────────────────────────────────────────────
+  function renderTabla() {
+    const busq  = document.getElementById('buscador').value.toLowerCase();
+    const filtro = document.getElementById('filtro-estado').value;
+
+    let lista = asuntos.filter(a => {
+      const matchEstado = filtro === 'todos' || a.estado === filtro;
+      const matchBusq   = !busq ||
+        a.nombre.toLowerCase().includes(busq) ||
+        a.cliente.toLowerCase().includes(busq) ||
+        (a.subject || '').toLowerCase().includes(busq) ||
+        (a.remitente || '').toLowerCase().includes(busq);
+      return matchEstado && matchBusq;
+    });
+
+    // Ordenar: alertas primero, luego por días desc
+    lista.sort((a, b) => {
+      const da = diasDesde(a.ultimoMov) || 0;
+      const db = diasDesde(b.ultimoMov) || 0;
+      return db - da;
+    });
+
+    // Stats (sobre todos los asuntos, sin filtro)
+    let nAlerta = 0, nActivo = 0, nEspera = 0, nCerrado = 0;
+    asuntos.forEach(a => {
+      if (a.estado === 'cerrado') { nCerrado++; return; }
+      if (a.estado === 'espera')  nEspera++;
+      if (a.estado === 'activo')  nActivo++;
+      const d = diasDesde(a.ultimoMov) || 0;
+      if (d >= diasAlertaConfig && a.estado !== 'cerrado') nAlerta++;
+    });
+    document.getElementById('stat-alerta').textContent  = nAlerta;
+    document.getElementById('stat-activo').textContent  = nActivo;
+    document.getElementById('stat-espera').textContent  = nEspera;
+    document.getElementById('stat-cerrado').textContent = nCerrado;
+
+    const tbody = document.getElementById('tbody');
+    tbody.innerHTML = '';
+
+    if (lista.length === 0) {
+      document.getElementById('empty-state').style.display = 'block';
+      document.querySelector('.tabla-wrap table').style.display = 'none';
+      return;
+    }
+    document.getElementById('empty-state').style.display = 'none';
+    document.querySelector('.tabla-wrap table').style.display = 'table';
+
+    lista.forEach(a => {
+      const dias     = diasDesde(a.ultimoMov);
+      const esAlerta = dias !== null && dias >= diasAlertaConfig && a.estado !== 'cerrado';
+      const esWarn   = dias !== null && dias >= Math.floor(diasAlertaConfig * 0.6) && dias < diasAlertaConfig && a.estado !== 'cerrado';
+
+      // Término vencido
+      let terminoHtml = '—';
+      let filaVencida = false;
+      if (a.termino) {
+        const diasTermino = diasDesde(a.termino);
+        if (diasTermino > 0 && a.estado !== 'cerrado') {
+          terminoHtml = `<span style="color:#e63946;font-weight:700">⚠️ ${formatFecha(a.termino)}<br><small>Vencido hace ${diasTermino}d</small></span>`;
+          filaVencida = true;
+        } else if (diasTermino === 0) {
+          terminoHtml = `<span style="color:#e63946;font-weight:700">🚨 HOY<br><small>${formatFecha(a.termino)}</small></span>`;
+          filaVencida = true;
+        } else {
+          const restantes = Math.abs(diasTermino);
+          const color = restantes <= 3 ? '#e63946' : restantes <= 7 ? '#f4a261' : '#2a9d8f';
+          terminoHtml = `<span style="color:${color};font-weight:600">${formatFecha(a.termino)}<br><small>${restantes}d restantes</small></span>`;
+        }
+      }
+
+      const diasClass = a.estado === 'cerrado' ? 'dias' :
+                        esAlerta ? 'dias dias-alerta' :
+                        esWarn   ? 'dias dias-warn'   : 'dias dias-ok';
+      const diasText  = dias !== null ? `${dias}d` : '—';
+
+      const tr = document.createElement('tr');
+      if (filaVencida) tr.classList.add('vencida');
+
+      tr.innerHTML = `
+        <td class="nombre-cell">
+          <strong>${esc(a.nombre)}</strong>
+          <span>${esc(a.cliente)}</span>
+        </td>
+        <td class="subject-cell">
+          <div class="tooltip-wrap">
+            <span class="sub">${esc(a.subject || '—')}</span>
+            ${a.subject ? `<span class="tooltip-text">${esc(a.subject)}</span>` : ''}
+          </div>
+          <span class="orig-label">correo original</span>
+        </td>
+        <td>${esc(a.remitente || '—')}</td>
+        <td>${formatFecha(a.fechaOrigen)}</td>
+        <td>${formatFecha(a.ultimoMov)}</td>
+        <td><span class="${diasClass}">${esAlerta ? '🔴 ' : esWarn ? '🟡 ' : '🟢 '}${diasText}</span></td>
+        <td>${terminoHtml}</td>
+        <td><span class="badge badge-${a.estado}">${a.estado === 'activo' ? 'Activo' : a.estado === 'espera' ? 'En espera' : 'Cerrado'}</span></td>
+        <td class="notas-cell">${esc(a.notas || '')}</td>
+        <td class="acciones">
+          <button class="btn btn-success btn-sm" onclick="marcarMovimiento('${a.id}')" title="Registrar movimiento hoy">📅</button>
+          <button class="btn btn-primary btn-sm" onclick="editarAsunto('${a.id}')">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="eliminarAsunto('${a.id}')">🗑</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function esc(str) {
+    return String(str)
+      .replace(/&/g,'&amp;')
+      .replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;');
+  }
+
+  // ─── MODAL ────────────────────────────────────────────────────────────────────
+  function abrirModal(asunto) {
+    editandoId = asunto ? asunto.id : null;
+    document.getElementById('modal-titulo').textContent = asunto ? 'Editar asunto' : 'Nuevo asunto';
+    document.getElementById('f-nombre').value      = asunto?.nombre      || '';
+    document.getElementById('f-cliente').value     = asunto?.cliente     || '';
+    document.getElementById('f-subject').value     = asunto?.subject     || '';
+    document.getElementById('f-remitente').value   = asunto?.remitente   || '';
+    document.getElementById('f-fecha-origen').value= asunto?.fechaOrigen || '';
+    document.getElementById('f-ultimo-mov').value  = asunto?.ultimoMov   || hoy();
+    document.getElementById('f-termino').value     = asunto?.termino     || '';
+    document.getElementById('f-estado').value      = asunto?.estado      || 'activo';
+    document.getElementById('f-notas').value       = asunto?.notas       || '';
+    document.getElementById('overlay').classList.add('show');
+    document.getElementById('f-nombre').focus();
+  }
+
+  function cerrarModal() {
+    document.getElementById('overlay').classList.remove('show');
+    editandoId = null;
+  }
+
+  document.getElementById('overlay').addEventListener('click', function(e) {
+    if (e.target === this) cerrarModal();
+  });
+
+  // ─── CRUD ─────────────────────────────────────────────────────────────────────
+  function guardarAsunto() {
+    const nombre  = document.getElementById('f-nombre').value.trim();
+    const cliente = document.getElementById('f-cliente').value.trim();
+    const subject = document.getElementById('f-subject').value.trim();
+    if (!nombre || !cliente || !subject) {
+      alert('Por favor completa al menos: Nombre del asunto, Cliente y Subject original.');
+      return;
+    }
+    const datos = {
+      nombre,
+      cliente,
+      subject,
+      remitente:   document.getElementById('f-remitente').value.trim(),
+      fechaOrigen: document.getElementById('f-fecha-origen').value,
+      ultimoMov:   document.getElementById('f-ultimo-mov').value || hoy(),
+      termino:     document.getElementById('f-termino').value,
+      estado:      document.getElementById('f-estado').value,
+      notas:       document.getElementById('f-notas').value.trim(),
+    };
+    if (editandoId) {
+      const idx = asuntos.findIndex(a => a.id === editandoId);
+      if (idx !== -1) asuntos[idx] = { ...asuntos[idx], ...datos };
+    } else {
+      asuntos.unshift({ id: id(), ...datos });
+    }
+    guardar();
+    cerrarModal();
+    renderTabla();
+  }
+
+  function editarAsunto(id) {
+    const a = asuntos.find(x => x.id === id);
+    if (a) abrirModal(a);
+  }
+
+  function eliminarAsunto(id) {
+    if (!confirm('¿Eliminar este asunto? Esta acción no se puede deshacer.')) return;
+    asuntos = asuntos.filter(a => a.id !== id);
+    guardar();
+    renderTabla();
+  }
+
+  function marcarMovimiento(id) {
+    const a = asuntos.find(x => x.id === id);
+    if (!a) return;
+    a.ultimoMov = hoy();
+    guardar();
+    renderTabla();
+  }
+
+  // ─── ARRANCAR ─────────────────────────────────────────────────────────────────
+  renderTabla();
+</script>
+</body>
+</html>
